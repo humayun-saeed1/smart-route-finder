@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Smart Route Finder System — 3D Dijkstra pathfinding visualization with cyber-neon aesthetics" />
+  <title>Smart Route Finder | Cyber Route System</title>
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Three.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <!-- GSAP -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+
+  <!-- Google Font: Orbitron + Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            orbitron: ['Orbitron', 'sans-serif'],
+            inter: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            cyber: {
+              black: '#0a0a0f',
+              dark: '#0d0d14',
+              panel: '#111119',
+              cyan: '#00f0ff',
+              cyanDim: '#00a0aa',
+              magenta: '#ff00e5',
+              violet: '#8b5cf6',
+              green: '#39ff14',
+              amber: '#fbbf24',
+              red: '#ff3366',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* ═══════════════════════════════════════════
+       GLOBAL STYLES & CYBER AESTHETICS
+    ═══════════════════════════════════════════ */
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      overflow: hidden;
+      background: #0a0a0f;
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Full-screen 3D canvas */
+    #scene-container {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+    }
+
+    canvas {
+      display: block;
+    }
+
+    /* ═══════════════════════════════════════════
+       FLOATING CONTROL PANEL
+    ═══════════════════════════════════════════ */
+
+    #control-panel {
+      position: fixed;
+      top: 24px;
+      left: 24px;
+      z-index: 100;
+      width: 360px;
+      background: rgba(13, 13, 20, 0.85);
+      backdrop-filter: blur(24px) saturate(1.4);
+      -webkit-backdrop-filter: blur(24px) saturate(1.4);
+      border: 1px solid rgba(0, 240, 255, 0.15);
+      border-radius: 20px;
+      padding: 28px;
+      box-shadow:
+        0 0 40px rgba(0, 240, 255, 0.06),
+        0 20px 60px rgba(0, 0, 0, 0.5),
+        inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #control-panel:hover {
+      border-color: rgba(0, 240, 255, 0.3);
+      box-shadow:
+        0 0 60px rgba(0, 240, 255, 0.1),
+        0 20px 80px rgba(0, 0, 0, 0.6),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    /* Panel title accent line */
+    .panel-accent {
+      width: 40px;
+      height: 3px;
+      background: linear-gradient(90deg, #00f0ff, #ff00e5);
+      border-radius: 4px;
+      margin-bottom: 8px;
+    }
+
+    /* Custom select styling */
+    .cyber-select {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 100%;
+      padding: 12px 40px 12px 16px;
+      background: rgba(0, 0, 0, 0.5);
+      border: 1px solid rgba(0, 240, 255, 0.12);
+      border-radius: 12px;
+      color: #e0f7ff;
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      outline: none;
+      transition: all 0.3s ease;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2300f0ff' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+    }
+
+    .cyber-select:hover {
+      border-color: rgba(0, 240, 255, 0.35);
+      background-color: rgba(0, 240, 255, 0.04);
+    }
+
+    .cyber-select:focus {
+      border-color: #00f0ff;
+      box-shadow: 0 0 0 3px rgba(0, 240, 255, 0.1), 0 0 20px rgba(0, 240, 255, 0.08);
+    }
+
+    .cyber-select option {
+      background: #111119;
+      color: #e0f7ff;
+      padding: 10px;
+    }
+
+    /* CTA button */
+    .cyber-btn {
+      position: relative;
+      width: 100%;
+      padding: 14px 24px;
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.12), rgba(139, 92, 246, 0.12));
+      border: 1px solid rgba(0, 240, 255, 0.3);
+      border-radius: 14px;
+      color: #00f0ff;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      cursor: pointer;
+      overflow: hidden;
+      transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .cyber-btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, #00f0ff, #8b5cf6);
+      opacity: 0;
+      transition: opacity 0.4s ease;
+      border-radius: 14px;
+    }
+
+    .cyber-btn:hover {
+      border-color: #00f0ff;
+      transform: translateY(-2px);
+      box-shadow: 0 0 30px rgba(0, 240, 255, 0.2), 0 8px 30px rgba(0, 0, 0, 0.3);
+    }
+
+    .cyber-btn:hover::before {
+      opacity: 1;
+    }
+
+    .cyber-btn:hover span {
+      color: #0a0a0f;
+    }
+
+    .cyber-btn:active {
+      transform: translateY(0);
+    }
+
+    .cyber-btn span {
+      position: relative;
+      z-index: 1;
+      transition: color 0.3s ease;
+    }
+
+    .cyber-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      transform: none !important;
+      box-shadow: none !important;
+    }
+
+    .cyber-btn:disabled::before {
+      display: none;
+    }
+
+    /* ═══════════════════════════════════════════
+       INFO / STATUS OVERLAY
+    ═══════════════════════════════════════════ */
+
+    #status-bar {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      padding: 10px 28px;
+      background: rgba(13, 13, 20, 0.8);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(0, 240, 255, 0.1);
+      border-radius: 40px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 3px;
+      color: rgba(0, 240, 255, 0.6);
+      text-transform: uppercase;
+      opacity: 0;
+      transition: all 0.5s ease;
+    }
+
+    #status-bar.visible {
+      opacity: 1;
+    }
+
+    /* ═══════════════════════════════════════════
+       PATH INFO CARD
+    ═══════════════════════════════════════════ */
+
+    #path-info {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 100;
+      width: 300px;
+      background: rgba(13, 13, 20, 0.85);
+      backdrop-filter: blur(24px);
+      border: 1px solid rgba(0, 240, 255, 0.15);
+      border-radius: 20px;
+      padding: 24px;
+      opacity: 0;
+      transform: translateY(20px);
+      transition: all 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    #path-info.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: all;
+    }
+
+    /* ═══════════════════════════════════════════
+       SCANLINE + VIGNETTE EFFECTS
+    ═══════════════════════════════════════════ */
+
+    #scanline-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0, 240, 255, 0.008) 2px,
+        rgba(0, 240, 255, 0.008) 4px
+      );
+    }
+
+    #vignette-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 49;
+      pointer-events: none;
+      background: radial-gradient(
+        ellipse at center,
+        transparent 40%,
+        rgba(0, 0, 0, 0.5) 100%
+      );
+    }
+
+    /* ═══════════════════════════════════════════
+       LOADING SCREEN
+    ═══════════════════════════════════════════ */
+
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #0a0a0f;
+      transition: opacity 0.8s ease;
+    }
+
+    #loading-screen.fade-out {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .loader-ring {
+      width: 60px;
+      height: 60px;
+      border: 2px solid transparent;
+      border-top: 2px solid #00f0ff;
+      border-right: 2px solid rgba(0, 240, 255, 0.3);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .loader-text {
+      margin-top: 20px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 11px;
+      letter-spacing: 4px;
+      color: rgba(0, 240, 255, 0.5);
+      text-transform: uppercase;
+    }
+
+    /* ═══════════════════════════════════════════
+       TITLE BADGE (top-right)
+    ═══════════════════════════════════════════ */
+
+    #title-badge {
+      position: fixed;
+      top: 24px;
+      right: 24px;
+      z-index: 100;
+      text-align: right;
+    }
+
+    /* node tooltip */
+    #node-tooltip {
+      position: fixed;
+      z-index: 200;
+      padding: 6px 14px;
+      background: rgba(0, 0, 0, 0.85);
+      border: 1px solid rgba(0, 240, 255, 0.3);
+      border-radius: 8px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 11px;
+      color: #00f0ff;
+      letter-spacing: 1px;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.2s, transform 0.2s;
+    }
+
+    #node-tooltip.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Pulse animation for nodes */
+    @keyframes pulse-glow {
+      0%, 100% { opacity: 0.6; }
+      50% { opacity: 1; }
+    }
+
+    /* ═══════════════════════════════════════════
+       ALGORITHM LOG PANEL
+    ═══════════════════════════════════════════ */
+
+    #algo-log {
+      position: fixed;
+      bottom: 280px;
+      right: 24px;
+      z-index: 100;
+      width: 300px;
+      max-height: 280px;
+      background: rgba(13, 13, 20, 0.9);
+      backdrop-filter: blur(24px);
+      border: 1px solid rgba(0, 240, 255, 0.12);
+      border-radius: 16px;
+      padding: 18px;
+      opacity: 0;
+      transform: translateY(20px);
+      transition: all 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    #algo-log.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: all;
+    }
+
+    #algo-log-entries {
+      max-height: 200px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(0, 240, 255, 0.15) transparent;
+    }
+
+    #algo-log-entries::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    #algo-log-entries::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    #algo-log-entries::-webkit-scrollbar-thumb {
+      background: rgba(0, 240, 255, 0.15);
+      border-radius: 4px;
+    }
+
+    .log-entry {
+      padding: 5px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+      font-family: 'Inter', sans-serif;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.4);
+      opacity: 0;
+      transform: translateX(-8px);
+      transition: all 0.3s ease;
+    }
+
+    .log-entry.show {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    .log-entry .log-step {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      margin-right: 6px;
+    }
+
+    .log-entry.visit .log-step { color: #fbbf24; }
+    .log-entry.relax .log-step { color: #00f0ff; }
+    .log-entry.update .log-step { color: #8b5cf6; }
+    .log-entry.found .log-step { color: #39ff14; }
+    .log-entry.start .log-step { color: #ff00e5; }
+
+    /* ═══════════════════════════════════════════
+       MOBILE TOGGLE BUTTON
+    ═══════════════════════════════════════════ */
+
+    #mobile-toggle {
+      display: none;
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 200;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.2), rgba(139, 92, 246, 0.2));
+      border: 1.5px solid rgba(0, 240, 255, 0.4);
+      backdrop-filter: blur(16px);
+      color: #00f0ff;
+      font-size: 22px;
+      cursor: pointer;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 24px rgba(0, 240, 255, 0.15), 0 0 40px rgba(0, 240, 255, 0.08);
+      transition: all 0.3s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #mobile-toggle:active {
+      transform: translateX(-50%) scale(0.92);
+    }
+
+    /* ═══════════════════════════════════════════
+       MOBILE RESPONSIVE — PROPER UX
+    ═══════════════════════════════════════════ */
+
+    @media (max-width: 768px) {
+
+      /* ── Show mobile toggle FAB ── */
+      #mobile-toggle {
+        display: flex;
+      }
+
+      /* ── Control panel → Bottom Sheet ── */
+      #control-panel {
+        top: auto;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100%;
+        max-height: 75vh;
+        padding: 12px 20px 28px;
+        border-radius: 20px 20px 0 0;
+        overflow-y: auto;
+        transform: translateY(100%);
+        transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+        -webkit-overflow-scrolling: touch;
+      }
+
+      #control-panel.open {
+        transform: translateY(0);
+      }
+
+      /* Drag handle indicator */
+      #control-panel::before {
+        content: '';
+        display: block;
+        width: 36px;
+        height: 4px;
+        background: rgba(255, 255, 255, 0.15);
+        border-radius: 4px;
+        margin: 0 auto 14px;
+      }
+
+      /* ── Larger touch targets (48px minimum) ── */
+      .cyber-select {
+        padding: 14px 42px 14px 16px;
+        font-size: 15px;
+        min-height: 48px;
+        border-radius: 14px;
+      }
+
+      .cyber-btn {
+        padding: 16px 20px;
+        font-size: 12px;
+        letter-spacing: 1.5px;
+        min-height: 52px;
+        border-radius: 16px;
+      }
+
+      #reset-btn {
+        min-height: 48px;
+        font-size: 12px !important;
+      }
+
+      /* ── Labels — bigger for readability ── */
+      #control-panel label {
+        font-size: 10px !important;
+        margin-bottom: 6px !important;
+      }
+
+      #control-panel h2 {
+        font-size: 14px !important;
+      }
+
+      #control-panel p {
+        font-size: 12px !important;
+      }
+
+      /* ── Title badge → minimal top bar ── */
+      #title-badge {
+        top: 12px;
+        left: 16px;
+        right: auto;
+        text-align: left;
+      }
+
+      #title-badge h1 {
+        font-size: 10px !important;
+        letter-spacing: 3px !important;
+      }
+
+      #title-badge p {
+        display: none;
+      }
+
+      /* ── Path info card → Compact top overlay ── */
+      #path-info {
+        top: 12px;
+        bottom: auto;
+        left: 12px;
+        right: 12px;
+        width: auto;
+        padding: 14px 16px;
+        border-radius: 14px;
+      }
+
+      #path-info .font-orbitron[id="path-cost"],
+      #path-info .font-orbitron[id="path-hops"] {
+        font-size: 18px !important;
+      }
+
+      /* ── Algo log → slides in from bottom when active ── */
+      #algo-log {
+        bottom: 84px;
+        right: 12px;
+        left: 12px;
+        width: auto;
+        max-height: 180px;
+        padding: 12px 14px;
+        border-radius: 14px;
+      }
+
+      .log-entry {
+        font-size: 11px;
+        padding: 6px 0;
+      }
+
+      .log-entry .log-step {
+        font-size: 9px;
+      }
+
+      /* ── Status bar → above toggle FAB ── */
+      #status-bar {
+        bottom: 84px;
+        font-size: 9px;
+        letter-spacing: 2px;
+        padding: 8px 16px;
+        border-radius: 20px;
+      }
+
+      /* ── Hide tooltip on touch devices ── */
+      #node-tooltip {
+        display: none !important;
+      }
+
+      /* ── Stats row spacing ── */
+      .flex.items-center.justify-between > div p:first-child {
+        font-size: 9px !important;
+      }
+
+      .flex.items-center.justify-between > div p:last-child {
+        font-size: 14px !important;
+      }
+    }
+
+    /* ── Extra small phones (≤ 380px) ── */
+    @media (max-width: 380px) {
+      #control-panel {
+        padding: 10px 14px 24px;
+      }
+
+      .cyber-select {
+        font-size: 14px;
+        padding: 12px 38px 12px 14px;
+      }
+
+      #algo-log {
+        max-height: 140px;
+      }
+
+      #path-info {
+        padding: 12px 14px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- ═══════ LOADING SCREEN ═══════ -->
+  <div id="loading-screen">
+    <div class="loader-ring"></div>
+    <div class="loader-text">Initializing System</div>
+  </div>
+
+  <!-- ═══════ VISUAL OVERLAYS ═══════ -->
+  <div id="scanline-overlay"></div>
+  <div id="vignette-overlay"></div>
+
+  <!-- ═══════ 3D SCENE ═══════ -->
+  <div id="scene-container"></div>
+
+  <!-- ═══════ NODE TOOLTIP ═══════ -->
+  <div id="node-tooltip"></div>
+
+  <!-- ═══════ TITLE BADGE ═══════ -->
+  <div id="title-badge">
+    <h1 class="font-orbitron text-[11px] font-bold tracking-[5px] text-cyber-cyan uppercase opacity-60">
+      Smart Route Finder
+    </h1>
+    <p class="font-inter text-[10px] tracking-[2px] text-white/20 mt-1 uppercase">
+      Dijkstra Pathfinding · 3D Visualization
+    </p>
+  </div>
+
+  <!-- ═══════ FLOATING CONTROL PANEL ═══════ -->
+  <div id="control-panel">
+    <!-- Panel Header -->
+    <div class="mb-6">
+      <div class="panel-accent"></div>
+      <h2 class="font-orbitron text-[13px] font-bold tracking-[3px] text-white/90 uppercase">
+        Route Control
+      </h2>
+      <p class="font-inter text-[11px] text-white/30 mt-1">
+        Configure start & destination nodes
+      </p>
+    </div>
+
+    <!-- Start Node -->
+    <div class="mb-4">
+      <label class="block font-orbitron text-[9px] font-semibold tracking-[3px] text-cyber-cyan/70 uppercase mb-2">
+        Origin Node
+      </label>
+      <select id="start-node" class="cyber-select">
+        <option value="" disabled selected>Select start point...</option>
+      </select>
+    </div>
+
+    <!-- End Node -->
+    <div class="mb-6">
+      <label class="block font-orbitron text-[9px] font-semibold tracking-[3px] text-cyber-cyan/70 uppercase mb-2">
+        Destination Node
+      </label>
+      <select id="end-node" class="cyber-select">
+        <option value="" disabled selected>Select end point...</option>
+      </select>
+    </div>
+
+    <!-- Find Route Button -->
+    <button id="find-route-btn" class="cyber-btn" disabled>
+      <span class="flex items-center justify-center gap-2">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="inline-block">
+          <circle cx="12" cy="12" r="10"/>
+          <polyline points="12 6 12 12 16 14"/>
+        </svg>
+        Find Shortest Route
+      </span>
+    </button>
+
+    <!-- Divider -->
+    <div class="my-5 h-px bg-gradient-to-r from-transparent via-cyber-cyan/10 to-transparent"></div>
+
+    <!-- Stats Row -->
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="font-orbitron text-[8px] tracking-[2px] text-white/25 uppercase">Nodes</p>
+        <p id="stat-nodes" class="font-orbitron text-[16px] font-bold text-cyber-cyan/80 mt-0.5">—</p>
+      </div>
+      <div class="w-px h-8 bg-white/5"></div>
+      <div>
+        <p class="font-orbitron text-[8px] tracking-[2px] text-white/25 uppercase">Edges</p>
+        <p id="stat-edges" class="font-orbitron text-[16px] font-bold text-cyber-cyan/80 mt-0.5">—</p>
+      </div>
+      <div class="w-px h-8 bg-white/5"></div>
+      <div>
+        <p class="font-orbitron text-[8px] tracking-[2px] text-white/25 uppercase">Algorithm</p>
+        <p class="font-orbitron text-[10px] font-bold text-cyber-violet mt-1">DIJKSTRA</p>
+      </div>
+    </div>
+
+    <!-- Reset Button -->
+    <button id="reset-btn" class="mt-4 w-full py-2.5 bg-transparent border border-white/5 rounded-xl font-inter text-[11px] font-medium text-white/25 tracking-[1px] uppercase cursor-pointer hover:border-cyber-red/30 hover:text-cyber-red/60 hover:bg-cyber-red/5 transition-all duration-300" style="display: none;">
+      Reset View
+    </button>
+  </div>
+
+  <!-- ═══════ PATH INFO CARD ═══════ -->
+  <div id="path-info">
+    <div class="flex items-center gap-2 mb-3">
+      <div class="w-2 h-2 rounded-full bg-cyber-green animate-pulse"></div>
+      <p class="font-orbitron text-[9px] font-bold tracking-[3px] text-cyber-green uppercase">
+        Route Found
+      </p>
+    </div>
+    <div class="space-y-3">
+      <div>
+        <p class="font-inter text-[10px] text-white/30 uppercase tracking-wider">Path Sequence</p>
+        <p id="path-sequence" class="font-orbitron text-[11px] text-white/80 mt-1 leading-relaxed"></p>
+      </div>
+      <div class="flex gap-6">
+        <div>
+          <p class="font-inter text-[10px] text-white/30 uppercase tracking-wider">Total Cost</p>
+          <p id="path-cost" class="font-orbitron text-[20px] font-bold text-cyber-cyan mt-0.5"></p>
+        </div>
+        <div>
+          <p class="font-inter text-[10px] text-white/30 uppercase tracking-wider">Hops</p>
+          <p id="path-hops" class="font-orbitron text-[20px] font-bold text-cyber-magenta mt-0.5"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════ ALGORITHM LOG PANEL ═══════ -->
+  <div id="algo-log">
+    <div class="flex items-center gap-2 mb-3">
+      <div class="w-1.5 h-1.5 rounded-full bg-cyber-amber animate-pulse"></div>
+      <p class="font-orbitron text-[9px] font-bold tracking-[2px] text-cyber-amber/80 uppercase">
+        Algorithm Trace
+      </p>
+    </div>
+    <div id="algo-log-entries"></div>
+  </div>
+
+  <!-- ═══════ STATUS BAR ═══════ -->
+  <div id="status-bar">System Ready</div>
+
+  <!-- ═══════ MOBILE FAB TOGGLE ═══════ -->
+  <button id="mobile-toggle" aria-label="Toggle controls">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="3" y1="12" x2="21" y2="12"/>
+      <line x1="3" y1="6" x2="21" y2="6"/>
+      <line x1="3" y1="18" x2="21" y2="18"/>
+    </svg>
+  </button>
+
+  <!-- ═══════ MOBILE OVERLAY BACKDROP ═══════ -->
+  <div id="mobile-backdrop" style="display:none; position:fixed; inset:0; z-index:99; background:rgba(0,0,0,0.5); backdrop-filter:blur(4px); opacity:0; transition:opacity 0.3s ease;"></div>
+
+  <!-- ═══════ APP LOGIC ═══════ -->
+  <script src="app.js"></script>
+
+  <!-- ═══════ MOBILE PANEL TOGGLE LOGIC ═══════ -->
+  <script>
+    (function() {
+      const toggle = document.getElementById('mobile-toggle');
+      const panel = document.getElementById('control-panel');
+      const backdrop = document.getElementById('mobile-backdrop');
+      let isOpen = false;
+
+      // Only activate on mobile
+      function isMobile() {
+        return window.matchMedia('(max-width: 768px)').matches;
+      }
+
+      function openPanel() {
+        if (!isMobile()) return;
+        isOpen = true;
+        panel.classList.add('open');
+        backdrop.style.display = 'block';
+        requestAnimationFrame(() => { backdrop.style.opacity = '1'; });
+        toggle.style.opacity = '0';
+        toggle.style.pointerEvents = 'none';
+      }
+
+      function closePanel() {
+        isOpen = false;
+        panel.classList.remove('open');
+        backdrop.style.opacity = '0';
+        setTimeout(() => { backdrop.style.display = 'none'; }, 300);
+        toggle.style.opacity = '1';
+        toggle.style.pointerEvents = 'auto';
+      }
+
+      toggle.addEventListener('click', () => {
+        isOpen ? closePanel() : openPanel();
+      });
+
+      backdrop.addEventListener('click', closePanel);
+
+      // Close panel when Find Route is clicked on mobile
+      document.getElementById('find-route-btn').addEventListener('click', () => {
+        if (isMobile() && isOpen) {
+          setTimeout(closePanel, 300);
+        }
+      });
+
+      // Swipe-down to close on the panel
+      let touchStartY = 0;
+      panel.addEventListener('touchstart', (e) => {
+        touchStartY = e.touches[0].clientY;
+      }, { passive: true });
+
+      panel.addEventListener('touchmove', (e) => {
+        const deltaY = e.touches[0].clientY - touchStartY;
+        if (deltaY > 60 && isOpen) {
+          closePanel();
+        }
+      }, { passive: true });
+
+      // Reset on resize to desktop
+      window.addEventListener('resize', () => {
+        if (!isMobile()) {
+          panel.classList.remove('open');
+          backdrop.style.display = 'none';
+          toggle.style.opacity = '1';
+          toggle.style.pointerEvents = 'auto';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
